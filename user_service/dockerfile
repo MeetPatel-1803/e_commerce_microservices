@@ -1,0 +1,20 @@
+# 1. Use the official Node 24 Alpine image for a lightweight base
+FROM node:24-alpine
+
+# 2. Establish the active workspace directory inside the container
+WORKDIR /app
+
+# 3. Copy over application manifests first to leverage layer caching
+COPY package*.json ./
+
+# 4. Install dependencies exclusively 
+RUN npm install
+
+# 5. Copy the remaining application source code
+COPY . .
+
+# 6. Expose the port your server listens on
+EXPOSE 3001
+
+# 7. Define the default command to run when the container starts
+CMD ["npm", "run", "dev"]

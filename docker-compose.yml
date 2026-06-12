@@ -1,0 +1,121 @@
+services:
+  # PostgreSQL database for User Service
+  user-db:
+    image: postgres:16-alpine # Use official lightweight PostgreSQL image
+    container_name: user-db # Fixed container name
+
+    environment:
+      POSTGRES_DB: user_microservice # Database created at startup
+      POSTGRES_USER: postgres # Database username
+      POSTGRES_PASSWORD: root # Database password
+
+  # PostgreSQL database for Product Service
+  product-db:
+    image: postgres:16-alpine
+    container_name: product-db
+
+    environment:
+      POSTGRES_DB: product_microservice
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+
+  # PostgreSQL database for Order Service
+  order-db:
+    image: postgres:16-alpine
+    container_name: order-db
+
+    environment:
+      POSTGRES_DB: order_microservice
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+
+  # User Microservice
+  user-service:
+    build: ./user_service # Build image using Dockerfile inside user_service
+
+    volumes:
+      - ./user_service:/app # Mount local source code into container
+      - /app/node_modules # Preserve container-installed dependencies
+
+    depends_on:
+      - user-db # Start user-db before user-service
+
+    ports:
+      - "3001:3001" # Host Port : Container Port
+
+    env_file:
+      - ./user_service/.env # Load environment variables
+
+  # Product Microservice
+  product-service:
+    build: ./product_service
+
+    volumes:
+      - ./product_service:/app # Live code synchronization
+      - /app/node_modules # Keep node_modules inside Docker volume
+
+    depends_on:
+      - product-db # Database starts first
+
+    ports:
+      - "3002:3002"
+
+    env_file:
+      - ./product_service/.env
+
+  # Order Microservice
+  order-service:
+    build: ./order_service
+
+    volumes:
+      - ./order_service:/app
+      - /app/node_modules
+
+    depends_on:
+      - order-db
+
+    ports:
+      - "3003:3003"
+
+    env_file:
+      - ./order_service/.env
+
+  # API Gateway
+  # Single entry point for frontend/client requests
+  api-gateway:
+    build: ./api_gateway
+
+    volumes:
+      - ./api_gateway:/app
+      - /app/node_modules
+
+    depends_on:
+      - user-service
+      - product-service
+      - order-service
+
+    ports:
+      - "3000:3000" # Public entry point
+
+    env_file:
+      - ./api_gateway/.env
+
+# --------- Architecture of your setup ----------
+
+#                 Client
+#                    │
+#                    ▼
+#             API Gateway
+#               Port 3000
+#                    │
+#       ┌────────────┼────────────┐
+#       │            │            │
+#       ▼            ▼            ▼
+
+#  User Service  Product Service  Order Service
+#     3001           3002            3003
+#       │              │               │
+#       ▼              ▼               ▼
+
+#   User DB      Product DB      Order DB
+#  PostgreSQL    PostgreSQL      PostgreSQL
